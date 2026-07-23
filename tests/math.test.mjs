@@ -8,6 +8,7 @@ import {
   applyPanDelta,
   cameraBasis,
   crossProduct,
+  orientedCrossProduct,
   dot,
   dragPointInScreenPlane,
   length,
@@ -49,6 +50,20 @@ describe("crossProduct", () => {
     const b = [0, 3, 0];
     const area = length(crossProduct(a, b));
     assert.ok(Math.abs(area - 6) < 1e-12);
+  });
+
+  it("orientedCrossProduct: LHS is the negation of RHS", () => {
+    const a = [1.4, 0.35, 0.2];
+    const b = [0.25, 0.2, 1.3];
+    const rhs = orientedCrossProduct(a, b, "rhs");
+    const lhs = orientedCrossProduct(a, b, "lhs");
+    assert.ok(Math.abs(rhs[0] + lhs[0]) < 1e-12);
+    assert.ok(Math.abs(rhs[1] + lhs[1]) < 1e-12);
+    assert.ok(Math.abs(rhs[2] + lhs[2]) < 1e-12);
+    assert.ok(Math.abs(length(rhs) - length(lhs)) < 1e-12);
+    // Default / rhs matches standard crossProduct
+    const std = crossProduct(a, b);
+    assert.ok(Math.abs(std[0] - rhs[0]) < 1e-12);
   });
 });
 
