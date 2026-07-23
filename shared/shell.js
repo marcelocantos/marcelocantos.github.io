@@ -162,7 +162,9 @@ export async function boot(opts) {
   }
 
   function applyCamera(panel) {
-    const aspect = panel.dom.clientWidth / Math.max(panel.dom.clientHeight, 1);
+    const rect = panel.dom.getBoundingClientRect();
+    const aspect =
+      Math.max(1, rect.width) / Math.max(1, rect.height);
     const vFov = THREE.MathUtils.degToRad(BASE_VFOV_DEG);
     let dist = framingDistance(FRAME_RADIUS, vFov, aspect);
     dist = THREE.MathUtils.clamp(dist, MIN_DIST, MAX_DIST);
@@ -179,8 +181,11 @@ export async function boot(opts) {
   }
 
   function resizePanel(panel) {
-    const w = panel.dom.clientWidth;
-    const h = panel.dom.clientHeight;
+    // Measure the panel's layout box (overflow:hidden + absolute canvas),
+    // not the canvas intrinsic size.
+    const rect = panel.dom.getBoundingClientRect();
+    const w = Math.max(1, Math.floor(rect.width));
+    const h = Math.max(1, Math.floor(rect.height));
     if (w === 0 || h === 0) return;
     applyCamera(panel);
     panel.renderer.setSize(w, h, false);
