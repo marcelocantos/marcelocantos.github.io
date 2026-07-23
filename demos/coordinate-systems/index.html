@@ -356,14 +356,20 @@
       return group;
     }
 
+    // Framing: fixed corner view direction; distance scales with panel aspect so
+    // a sphere covering the triad fills tall/narrow and wide panels alike.
+    const LOOK_AT = new THREE.Vector3(0, 0.15, 0);
+    const CAM_DIR = new THREE.Vector3(2.6, 2.0, 3.4).normalize();
+    const FRAME_RADIUS = 2.15;
+    const BASE_VFOV_DEG = 42;
+    const MIN_DIST = 3.2;
+    const MAX_DIST = 14;
+
     function makeViewport(panel, handedness) {
       const scene = new THREE.Scene();
       scene.background = new THREE.Color(0x0f1115);
 
-      const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 100);
-      // View from a corner so all three axes are visible and handedness is clear.
-      camera.position.set(2.6, 2.0, 3.4);
-      camera.lookAt(0, 0.15, 0);
+      const camera = new THREE.PerspectiveCamera(BASE_VFOV_DEG, 1, 0.1, 100);
 
       const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -393,13 +399,29 @@
     const rhs = makeViewport(document.getElementById("rhs-panel"), "rhs");
     const views = [lhs, rhs];
 
+    function frameCamera(camera, aspect) {
+      camera.aspect = aspect;
+      camera.fov = BASE_VFOV_DEG;
+
+      const vFov = THREE.MathUtils.degToRad(camera.fov);
+      const hFov = 2 * Math.atan(Math.tan(vFov / 2) * Math.max(aspect, 1e-6));
+      // Distance so the framing sphere fits in both vertical and horizontal FOV.
+      let dist = FRAME_RADIUS / Math.min(Math.sin(vFov / 2), Math.sin(hFov / 2));
+      dist = THREE.MathUtils.clamp(dist, MIN_DIST, MAX_DIST);
+
+      camera.position.copy(CAM_DIR).multiplyScalar(dist).add(LOOK_AT);
+      camera.near = Math.max(0.05, dist / 100);
+      camera.far = Math.max(100, dist * 10);
+      camera.lookAt(LOOK_AT);
+      camera.updateProjectionMatrix();
+    }
+
     function resizeView(view) {
       const { panel, camera, renderer } = view;
       const w = panel.clientWidth;
       const h = panel.clientHeight;
       if (w === 0 || h === 0) return;
-      camera.aspect = w / h;
-      camera.updateProjectionMatrix();
+      frameCamera(camera, w / h);
       renderer.setSize(w, h, false);
     }
 
@@ -407,6 +429,11 @@
       views.forEach(resizeView);
     }
     window.addEventListener("resize", resizeAll);
+    // Panel size can change without a window resize (devtools, split, CSS).
+    if (typeof ResizeObserver !== "undefined") {
+      const ro = new ResizeObserver(() => resizeAll());
+      for (const view of views) ro.observe(view.panel);
+    }
     resizeAll();
 
     // --- Drag-to-rotate each system about its origin ---
