@@ -13,6 +13,7 @@ import {
   length,
   normalize,
   orbitPosition,
+  parallelogramPositions,
   rayPlaneIntersect,
 } from "../shared/math.js";
 
@@ -40,6 +41,30 @@ describe("crossProduct", () => {
     assert.ok(Math.abs(ab[0] + ba[0]) < 1e-12);
     assert.ok(Math.abs(ab[1] + ba[1]) < 1e-12);
     assert.ok(Math.abs(ab[2] + ba[2]) < 1e-12);
+  });
+
+  it("|a×b| is the parallelogram area |a||b|sinθ", () => {
+    const a = [2, 0, 0];
+    const b = [0, 3, 0];
+    const area = length(crossProduct(a, b));
+    assert.ok(Math.abs(area - 6) < 1e-12);
+  });
+});
+
+describe("parallelogramPositions", () => {
+  it("includes origin, a, a+b, b", () => {
+    const a = [1, 0, 0];
+    const b = [0, 2, 0];
+    const p = parallelogramPositions(a, b);
+    // second vertex is a
+    assert.equal(p[3], 1);
+    assert.equal(p[4], 0);
+    // third is a+b
+    assert.equal(p[6], 1);
+    assert.equal(p[7], 2);
+    // last of second triangle is b
+    assert.equal(p[15], 0);
+    assert.equal(p[16], 2);
   });
 });
 
