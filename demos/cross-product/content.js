@@ -1,12 +1,13 @@
 /**
  * Visualise a×b and b×a with independent screen-plane endpoint drags.
  * |a×b| equals the area of the parallelogram spanned by a and b.
+ * Handedness toggle flips cross-product polarity (LHS = −RHS).
  */
 import * as THREE from "three";
 import {
   add,
-  crossProduct,
   length,
+  orientedCrossProduct,
   parallelogramPositions,
 } from "../../shared/math.js";
 import { makeArrow, updateArrow } from "../../shared/shapes.js";
@@ -14,9 +15,9 @@ import { makeArrow, updateArrow } from "../../shared/shapes.js";
 export const meta = {
   title: "Cross product: a×b and b×a",
   description:
-    "Drag endpoints of a (orange) and b (cyan). The shaded parallelogram has area |a×b|; magenta a×b and yellow b×a have that length and are orthogonal to both (oppositely directed).",
+    "Drag endpoints of a (orange) and b (cyan). Toggle RHS/LHS: left-handed cross products reverse direction while keeping the same magnitude (parallelogram area).",
   layout: "single",
-  footer: "Handles: drag a / b tips · Drag: rotate · Shift+drag: pan",
+  footer: "Handles: drag a / b tips · Drag: rotate · Shift+drag: pan · Buttons: handedness",
 };
 
 const ORIGIN = [0, 0, 0];
@@ -28,6 +29,8 @@ export function mount(ctx) {
   // Mutable tip positions (from origin)
   let a = [1.4, 0.35, 0.2];
   let b = [0.25, 0.2, 1.3];
+  /** @type {'rhs'|'lhs'} */
+  let handedness = "rhs";
 
   const arrowA = makeArrow(THREE, ORIGIN, a, 0xff8c42);
   const arrowB = makeArrow(THREE, ORIGIN, b, 0x4ecdc4);
@@ -76,11 +79,38 @@ export function mount(ctx) {
       <span style="color:#4ecdc4">■</span> b &nbsp;
       <span style="color:#ff66cc">■</span> a×b &nbsp;
       <span style="color:#ffe66d">■</span> b×a</div>
-    <div class="sub" style="margin-top:0.25rem">Shaded parallelogram area = |a×b| = length of cross-product arrows</div>
+    <div class="sub" style="margin-top:0.25rem">Parallelogram area = |a×b| = cross-product arrow length</div>
+    <div class="sub" id="handedness-readout" style="margin-top:0.2rem;color:#c7d0dc"></div>
     <div class="sub" id="area-readout" style="margin-top:0.2rem;color:#c7d0dc"></div>
+    <div class="controls" role="group" aria-label="Coordinate system handedness">
+      <button type="button" data-hand="rhs" class="active">Right-handed (RHS)</button>
+      <button type="button" data-hand="lhs">Left-handed (LHS)</button>
+    </div>
   `;
   panel.dom.appendChild(legend);
   const areaReadout = legend.querySelector("#area-readout");
+  const handReadout = legend.querySelector("#handedness-readout");
+  const buttons = [...legend.querySelectorAll("button[data-hand]")];
+
+  function setHandedness(next) {
+    if (next !== "rhs" && next !== "lhs") return;
+    handedness = next;
+    for (const btn of buttons) {
+      btn.classList.toggle("active", btn.dataset.hand === handedness);
+    }
+    recompute();
+  }
+
+  for (const btn of buttons) {
+    btn.addEventListener("pointerdown", (e) => {
+      // Don't start orbit drag when clicking controls.
+      e.stopPropagation();
+    });
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      setHandedness(btn.dataset.hand);
+    });
+  }
 
   function updateParallelogram() {
     const pos = parallelogramPositions(a, b);
@@ -106,9 +136,9 @@ export function mount(ctx) {
   }
 
   function recompute() {
-    // Length of a×b is the parallelogram area — tip is at the true vector, not unit length.
-    const axb = crossProduct(a, b);
-    const bxa = crossProduct(b, a);
+    // Oriented cross product: LHS flips polarity vs standard RHS.
+    const axb = orientedCrossProduct(a, b, handedness);
+    const bxa = orientedCrossProduct(b, a, handedness);
     const area = length(axb);
     const lenA = updateArrow(arrowA, ORIGIN, a);
     const lenB = updateArrow(arrowB, ORIGIN, b);
@@ -124,12 +154,17 @@ export function mount(ctx) {
       lenBxA = updateArrow(arrowBxA, ORIGIN, bxa);
     }
     updateParallelogram();
+    if (handReadout) {
+      handReadout.textContent =
+        handedness === "rhs"
+          ? "Handedness: RHS (right-hand rule — mathematics / OpenGL / Three.js)"
+          : "Handedness: LHS (left-hand rule — DirectX / Unity style; cross product flipped)";
+    }
     if (areaReadout) {
       areaReadout.textContent =
         `|a|=${lenA.toFixed(2)}  |b|=${lenB.toFixed(2)}  ` +
-        `|a×b|=${area.toFixed(3)}  (arrow tips: ${lenAxB.toFixed(3)} / ${lenBxA.toFixed(3)})`;
+        `|a×b|=${area.toFixed(3)}  (tips: ${lenAxB.toFixed(3)} / ${lenBxA.toFixed(3)})`;
     }
-    // Debug surface for tests / console checks
     if (typeof window !== "undefined") {
       window.__crossProductState = {
         a: a.slice(),
@@ -137,6 +172,7 @@ export function mount(ctx) {
         axb,
         bxa,
         area,
+        handedness,
         arrowLengths: { a: lenA, b: lenB, axb: lenAxB, bxa: lenBxA },
       };
       window.__crossProductSetAB = (na, nb) => {
@@ -144,6 +180,7 @@ export function mount(ctx) {
         b = nb.slice();
         recompute();
       };
+      window.__crossProductSetHandedness = setHandedness;
     }
   }
   recompute();

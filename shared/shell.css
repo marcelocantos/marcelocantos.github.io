@@ -85,6 +85,31 @@ header p {
   color: #9aa3b2;
   line-height: 1.35;
 }
+.badge .controls {
+  margin-top: 0.45rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  pointer-events: auto;
+}
+.badge .controls button {
+  appearance: none;
+  border: 1px solid #334056;
+  background: #1a2030;
+  color: #e8eaed;
+  border-radius: 0.35rem;
+  padding: 0.25rem 0.55rem;
+  font-size: 0.72rem;
+  cursor: pointer;
+}
+.badge .controls button:hover {
+  background: #243049;
+}
+.badge .controls button.active {
+  border-color: #6bb6ff;
+  background: #243a5c;
+  color: #fff;
+}
 footer {
   padding: 0.55rem 1.25rem;
   border-top: 1px solid #252a33;

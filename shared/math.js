@@ -12,6 +12,18 @@ export function crossProduct(a, b) {
   ];
 }
 
+/**
+ * Cross product under a handedness convention.
+ * RHS (mathematics / OpenGL / Three.js): standard right-hand rule.
+ * LHS (DirectX / Unity world): opposite polarity, same magnitude.
+ * @param {'rhs'|'lhs'} handedness
+ */
+export function orientedCrossProduct(a, b, handedness = "rhs") {
+  const c = crossProduct(a, b);
+  if (handedness === "lhs") return [-c[0], -c[1], -c[2]];
+  return c;
+}
+
 /** @param {[number,number,number]} a @param {[number,number,number]} b */
 export function dot(a, b) {
   return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
