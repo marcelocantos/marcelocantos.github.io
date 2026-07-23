@@ -200,3 +200,12 @@ export function parallelogramPositions(a, b) {
     b[0], b[1], b[2],
   ]);
 }
+
+/** Arrow shaft/head split; tip length always equals input length. */
+export function arrowMetrics(len, headLenMax = 0.18, headFrac = 0.35) {
+  const L = Math.max(len, 0);
+  if (L < 1e-8) return { headLen: 0, shaftLen: 0, tip: 0 };
+  const headLen = Math.min(headLenMax, L * headFrac);
+  const shaftLen = Math.max(L - headLen, 1e-6);
+  return { headLen, shaftLen, tip: shaftLen + headLen };
+}

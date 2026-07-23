@@ -106,24 +106,44 @@ export function mount(ctx) {
   }
 
   function recompute() {
-    // Length of a×b is the parallelogram area — do not renormalize.
+    // Length of a×b is the parallelogram area — tip is at the true vector, not unit length.
     const axb = crossProduct(a, b);
     const bxa = crossProduct(b, a);
     const area = length(axb);
-    updateArrow(arrowA, ORIGIN, a);
-    updateArrow(arrowB, ORIGIN, b);
+    const lenA = updateArrow(arrowA, ORIGIN, a);
+    const lenB = updateArrow(arrowB, ORIGIN, b);
+    let lenAxB = 0;
+    let lenBxA = 0;
     if (area < 1e-8) {
       arrowAxB.visible = false;
       arrowBxA.visible = false;
     } else {
       arrowAxB.visible = true;
       arrowBxA.visible = true;
-      updateArrow(arrowAxB, ORIGIN, axb);
-      updateArrow(arrowBxA, ORIGIN, bxa);
+      lenAxB = updateArrow(arrowAxB, ORIGIN, axb);
+      lenBxA = updateArrow(arrowBxA, ORIGIN, bxa);
     }
     updateParallelogram();
     if (areaReadout) {
-      areaReadout.textContent = `|a×b| = area = ${area.toFixed(3)}`;
+      areaReadout.textContent =
+        `|a|=${lenA.toFixed(2)}  |b|=${lenB.toFixed(2)}  ` +
+        `|a×b|=${area.toFixed(3)}  (arrow tips: ${lenAxB.toFixed(3)} / ${lenBxA.toFixed(3)})`;
+    }
+    // Debug surface for tests / console checks
+    if (typeof window !== "undefined") {
+      window.__crossProductState = {
+        a: a.slice(),
+        b: b.slice(),
+        axb,
+        bxa,
+        area,
+        arrowLengths: { a: lenA, b: lenB, axb: lenAxB, bxa: lenBxA },
+      };
+      window.__crossProductSetAB = (na, nb) => {
+        a = na.slice();
+        b = nb.slice();
+        recompute();
+      };
     }
   }
   recompute();
