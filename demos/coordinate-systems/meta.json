@@ -1,0 +1,7 @@
+{
+  "slug": "coordinate-systems",
+  "title": "LHS vs RHS coordinate systems",
+  "description": "Same +X (red) and +Y (green). Handedness is the direction of +Z (blue).",
+  "layout": "split",
+  "footer": "Drag: rotate · Shift+drag: pan · Left panel LHS, right panel RHS"
+}

@@ -1,0 +1,373 @@
+#!/usr/bin/env python3
+"""CLI for marcelocantos.github.io demos: serve (local stage) and publish."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import subprocess
+import sys
+import threading
+import webbrowser
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+DEMOS_DIR = REPO_ROOT / "demos"
+SHARED_DIR = REPO_ROOT / "shared"
+INDEX_PATH = REPO_ROOT / "index.html"
+DEFAULT_PORT = 8765
+
+SLUG_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
+
+INDEX_TEMPLATE = """\
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Marcelo Cantos — demos</title>
+  <style>
+    :root {{
+      color-scheme: dark;
+      --bg: #0f1115; --text: #e8eaed; --muted: #9aa3b2;
+      --border: #252a33; --card: #161a22; --accent: #6bb6ff;
+    }}
+    * {{ box-sizing: border-box; }}
+    body {{
+      margin: 0; min-height: 100vh;
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg); color: var(--text); line-height: 1.5;
+    }}
+    main {{ max-width: 40rem; margin: 0 auto; padding: 2.5rem 1.25rem 3rem; }}
+    h1 {{ font-size: 1.35rem; font-weight: 650; margin: 0 0 0.4rem; }}
+    p.lead {{ margin: 0 0 1.75rem; color: var(--muted); font-size: 0.95rem; }}
+    ul {{ list-style: none; margin: 0; padding: 0; display: grid; gap: 0.75rem; }}
+    a.card {{
+      display: block; text-decoration: none; color: inherit;
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 0.75rem; padding: 1rem 1.1rem;
+    }}
+    a.card:hover {{ border-color: #3a465c; background: #1a2030; }}
+    a.card strong {{ display: block; color: var(--accent); margin-bottom: 0.25rem; }}
+    a.card span {{ display: block; color: var(--muted); font-size: 0.88rem; }}
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Demos</h1>
+    <p class="lead">Interactive pages on GitHub Pages. Content lives under <code>demos/&lt;slug&gt;/</code>; chrome is shared.</p>
+    <ul>
+{items}
+    </ul>
+  </main>
+</body>
+</html>
+"""
+
+DEMO_INDEX = """\
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{title}</title>
+  <link rel="stylesheet" href="../../shared/shell.css" />
+  <script type="importmap">
+  {{
+    "imports": {{
+      "three": "https://cdn.jsdelivr.net/npm/three@0.172.0/build/three.module.js"
+    }}
+  }}
+  </script>
+</head>
+<body>
+  <div id="app"></div>
+  <script type="module">
+    import {{ boot }} from "../../shared/shell.js";
+    boot({{ contentUrl: "./content.js", metaUrl: "./meta.json" }});
+  </script>
+</body>
+</html>
+"""
+
+CONTENT_STUB = """\
+/**
+ * Demo content for {slug}.
+ * Mount API: export meta + mount(ctx). Use ctx.registerHandle for endpoints.
+ */
+import * as THREE from "three";
+
+export const meta = {{
+  title: {title!r},
+  description: {description!r},
+  layout: "single",
+  footer: "Drag: rotate · Shift+drag: pan · Handles: drag endpoints",
+}};
+
+export function mount(ctx) {{
+  const panel = ctx.panels[0];
+  const geom = new THREE.BoxGeometry(0.8, 0.8, 0.8);
+  const mat = new THREE.MeshStandardMaterial({{ color: 0x6bb6ff }});
+  const mesh = new THREE.Mesh(geom, mat);
+  panel.root.add(mesh);
+  return {{}};
+}}
+"""
+
+
+def die(msg: str, code: int = 1) -> None:
+    print(msg, file=sys.stderr)
+    raise SystemExit(code)
+
+
+def list_demos() -> list[dict]:
+    demos = []
+    if not DEMOS_DIR.is_dir():
+        return demos
+    for path in sorted(DEMOS_DIR.iterdir()):
+        if not path.is_dir():
+            continue
+        meta_path = path / "meta.json"
+        meta = {"slug": path.name, "title": path.name, "description": ""}
+        if meta_path.is_file():
+            try:
+                meta = {**meta, **json.loads(meta_path.read_text())}
+            except json.JSONDecodeError as e:
+                die(f"invalid JSON in {meta_path}: {e}")
+        meta["slug"] = path.name
+        demos.append(meta)
+    return demos
+
+
+def write_catalog() -> list[str]:
+    """Regenerate root index.html from demos/*/meta.json. Returns written paths."""
+    items = []
+    for d in list_demos():
+        slug = d["slug"]
+        title = d.get("title") or slug
+        desc = d.get("description") or ""
+        items.append(
+            f'      <li>\n'
+            f'        <a class="card" href="demos/{slug}/">\n'
+            f"          <strong>{_esc(title)}</strong>\n"
+            f"          <span>{_esc(desc)}</span>\n"
+            f"        </a>\n"
+            f"      </li>"
+        )
+    body = INDEX_TEMPLATE.format(items="\n".join(items) if items else "      <li><span>No demos yet.</span></li>")
+    INDEX_PATH.write_text(body)
+    return [str(INDEX_PATH.relative_to(REPO_ROOT))]
+
+
+def _esc(s: str) -> str:
+    return (
+        s.replace("&", "&amp;")
+        .replace("<", "&lt;")
+        .replace(">", "&gt;")
+        .replace('"', "&quot;")
+    )
+
+
+def cmd_list(_: argparse.Namespace) -> None:
+    for d in list_demos():
+        print(f"{d['slug']}\t{d.get('title', '')}")
+
+
+def cmd_serve(args: argparse.Namespace) -> None:
+    port = args.port
+    os.chdir(REPO_ROOT)
+
+    class Handler(SimpleHTTPRequestHandler):
+        def log_message(self, fmt, *a):
+            if args.verbose:
+                super().log_message(fmt, *a)
+
+    try:
+        server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+    except OSError as e:
+        die(f"cannot bind 127.0.0.1:{port}: {e}")
+
+    url = f"http://127.0.0.1:{port}/"
+    if args.demo:
+        url = f"http://127.0.0.1:{port}/demos/{args.demo}/"
+    print(f"Serving {REPO_ROOT}")
+    print(f"Local stage: {url}")
+    print("ES modules require HTTP — do not open file://")
+    print("Ctrl+C to stop")
+
+    if args.open:
+        threading.Timer(0.3, partial(webbrowser.open, url)).start()
+
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        print("\nstopped")
+        server.shutdown()
+
+
+def cmd_new(args: argparse.Namespace) -> None:
+    slug = args.slug
+    if not SLUG_RE.match(slug):
+        die(f"invalid slug {slug!r}: use lowercase letters, digits, hyphens")
+    dest = DEMOS_DIR / slug
+    if dest.exists() and not args.force:
+        die(f"already exists: {dest} (use --force to overwrite stubs)")
+    dest.mkdir(parents=True, exist_ok=True)
+    title = args.title or slug.replace("-", " ").title()
+    description = args.description or f"Demo: {title}"
+    meta = {
+        "slug": slug,
+        "title": title,
+        "description": description,
+        "layout": "single",
+        "footer": "Drag: rotate · Shift+drag: pan · Handles: drag endpoints",
+    }
+    (dest / "meta.json").write_text(json.dumps(meta, indent=2) + "\n")
+    (dest / "index.html").write_text(DEMO_INDEX.format(title=title))
+    content_path = dest / "content.js"
+    if not content_path.exists() or args.force:
+        content_path.write_text(
+            CONTENT_STUB.format(slug=slug, title=title, description=description)
+        )
+    catalog = write_catalog()
+    print(f"scaffolded demos/{slug}/")
+    print("paths:")
+    for p in [f"demos/{slug}/meta.json", f"demos/{slug}/index.html", f"demos/{slug}/content.js", *catalog]:
+        print(f"  {p}")
+    print(f"stage: {Path(__file__).name} serve --open --demo {slug}")
+
+
+def cmd_catalog(_: argparse.Namespace) -> None:
+    paths = write_catalog()
+    print("wrote", ", ".join(paths))
+
+
+def cmd_publish(args: argparse.Namespace) -> None:
+    slug = args.slug
+    demo_dir = DEMOS_DIR / slug
+    if not demo_dir.is_dir():
+        die(f"no demo directory: {demo_dir}")
+    if not (demo_dir / "content.js").is_file() and not (demo_dir / "index.html").is_file():
+        die(f"demo incomplete: need content.js and index.html under {demo_dir}")
+
+    catalog_paths = write_catalog()
+    rel_paths = [
+        f"demos/{slug}/",
+        *catalog_paths,
+    ]
+    # Also include shared if --with-shared (shell updates)
+    if args.with_shared:
+        rel_paths.append("shared/")
+
+    print("publish paths (content-scoped):")
+    for p in rel_paths:
+        print(f"  {p}")
+
+    if args.dry_run:
+        print("dry-run: no git operations")
+        return
+
+    def run(cmd: list[str]) -> subprocess.CompletedProcess:
+        return subprocess.run(cmd, cwd=REPO_ROOT, check=False, capture_output=True, text=True)
+
+    # Ensure we're in the demos host repo
+    r = run(["git", "rev-parse", "--show-toplevel"])
+    if r.returncode != 0:
+        die("not a git repository")
+    top = Path(r.stdout.strip()).resolve()
+    if top != REPO_ROOT.resolve():
+        die(f"unexpected repo root {top} (expected {REPO_ROOT})")
+
+    # Stage only scoped paths
+    add_cmd = ["git", "add", "--"] + rel_paths
+    r = run(add_cmd)
+    if r.returncode != 0:
+        die(f"git add failed: {r.stderr}")
+
+    r = run(["git", "status", "--porcelain", "--"] + rel_paths)
+    if not r.stdout.strip():
+        print("nothing to commit for scoped paths")
+        if args.push:
+            r = run(["git", "push", "origin", "HEAD"])
+            print(r.stdout or r.stderr)
+            if r.returncode != 0:
+                die("git push failed")
+        return
+
+    msg = args.message or f"Publish demo {slug}"
+    r = run(["git", "commit", "-m", msg])
+    if r.returncode != 0:
+        die(f"git commit failed: {r.stdout}\n{r.stderr}")
+    print(r.stdout.strip() or "committed")
+
+    if args.push:
+        r = run(["git", "push", "origin", "HEAD"])
+        print(r.stdout or r.stderr)
+        if r.returncode != 0:
+            die("git push failed")
+        print(f"live (after Pages build): https://marcelocantos.github.io/demos/{slug}/")
+    else:
+        print("committed locally; pass --push to push to origin")
+
+
+def build_parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(
+        prog="demos",
+        description="Local stage and publish demos for marcelocantos.github.io",
+    )
+    sub = p.add_subparsers(dest="cmd", required=True)
+
+    sp = sub.add_parser("serve", help="Local staging HTTP server (required for ES modules)")
+    sp.add_argument("--port", type=int, default=DEFAULT_PORT)
+    sp.add_argument("--demo", help="slug to open under /demos/<slug>/")
+    sp.add_argument("--open", action="store_true", help="open browser")
+    sp.add_argument("-v", "--verbose", action="store_true")
+    sp.set_defaults(func=cmd_serve)
+
+    sp = sub.add_parser("list", help="List demo slugs")
+    sp.set_defaults(func=cmd_list)
+
+    sp = sub.add_parser("new", help="Scaffold demos/<slug>/")
+    sp.add_argument("slug")
+    sp.add_argument("--title")
+    sp.add_argument("--description")
+    sp.add_argument("--force", action="store_true")
+    sp.set_defaults(func=cmd_new)
+
+    sp = sub.add_parser("catalog", help="Regenerate root index.html from meta.json files")
+    sp.set_defaults(func=cmd_catalog)
+
+    sp = sub.add_parser(
+        "publish",
+        help="Stage content-only paths, commit, optionally push (catalog refreshed)",
+    )
+    sp.add_argument("slug")
+    sp.add_argument("--message", "-m")
+    sp.add_argument("--push", action="store_true", help="git push origin HEAD after commit")
+    sp.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="print paths only; no git write",
+    )
+    sp.add_argument(
+        "--with-shared",
+        action="store_true",
+        help="also stage shared/ shell (for shell changes, not content-only)",
+    )
+    sp.set_defaults(func=cmd_publish)
+
+    return p
+
+
+def main(argv: list[str] | None = None) -> None:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    args.func(args)
+
+
+if __name__ == "__main__":
+    main()

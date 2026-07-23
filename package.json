@@ -1,0 +1,9 @@
+{
+  "name": "marcelocantos-github-io",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/**/*.test.mjs",
+    "demos": "python3 scripts/demos"
+  }
+}
