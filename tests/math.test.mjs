@@ -14,6 +14,7 @@ import {
   normalize,
   orbitPosition,
   parallelogramPositions,
+  arrowMetrics,
   rayPlaneIntersect,
 } from "../shared/math.js";
 
@@ -65,6 +66,32 @@ describe("parallelogramPositions", () => {
     // last of second triangle is b
     assert.equal(p[15], 0);
     assert.equal(p[16], 2);
+  });
+});
+
+describe("arrowMetrics", () => {
+  it("tip length equals input length for varying magnitudes", () => {
+    for (const L of [0.2, 0.5, 1.0, 1.15, 1.83, 3.5, 6]) {
+      const m = arrowMetrics(L);
+      assert.ok(
+        Math.abs(m.tip - L) < 1e-12,
+        `tip ${m.tip} !== length ${L}`,
+      );
+    }
+  });
+
+  it("cross-product magnitude is not forced to a constant tip", () => {
+    const a1 = [1, 0, 0];
+    const b1 = [0, 1, 0];
+    const a2 = [2, 0, 0];
+    const b2 = [0, 3, 0];
+    const L1 = length(crossProduct(a1, b1)); // 1
+    const L2 = length(crossProduct(a2, b2)); // 6
+    assert.ok(Math.abs(L1 - 1) < 1e-12);
+    assert.ok(Math.abs(L2 - 6) < 1e-12);
+    assert.ok(Math.abs(arrowMetrics(L1).tip - 1) < 1e-12);
+    assert.ok(Math.abs(arrowMetrics(L2).tip - 6) < 1e-12);
+    assert.ok(arrowMetrics(L2).tip > arrowMetrics(L1).tip * 5);
   });
 });
 
