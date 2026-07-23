@@ -1,0 +1,109 @@
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #0f1115;
+  color: #e8eaed;
+  font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+}
+#app {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  height: 100%;
+}
+header {
+  padding: 0.85rem 1.25rem 0.5rem;
+  border-bottom: 1px solid #252a33;
+}
+header h1 {
+  font-size: 1.05rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+header p {
+  margin-top: 0.35rem;
+  font-size: 0.82rem;
+  color: #9aa3b2;
+  line-height: 1.4;
+}
+#panels {
+  display: grid;
+  grid-template-columns: 1fr;
+  min-height: 0;
+}
+#panels.split {
+  grid-template-columns: 1fr 1fr;
+}
+.panel {
+  position: relative;
+  min-width: 0;
+  border-right: 1px solid #252a33;
+  cursor: grab;
+  touch-action: none;
+}
+.panel:last-child { border-right: none; }
+.panel:active { cursor: grabbing; }
+.panel.dragging-handle { cursor: crosshair; }
+.panel canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.badge {
+  position: absolute;
+  top: 0.85rem;
+  left: 0.85rem;
+  z-index: 2;
+  padding: 0.4rem 0.7rem;
+  border-radius: 0.5rem;
+  background: rgba(15, 17, 21, 0.78);
+  border: 1px solid #2f3745;
+  backdrop-filter: blur(6px);
+  pointer-events: none;
+  max-width: calc(100% - 1.7rem);
+}
+.badge h2 {
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+.badge .sub {
+  margin-top: 0.2rem;
+  font-size: 0.75rem;
+  color: #9aa3b2;
+  line-height: 1.35;
+}
+footer {
+  padding: 0.55rem 1.25rem;
+  border-top: 1px solid #252a33;
+  font-size: 0.78rem;
+  color: #8b94a3;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.25rem;
+  align-items: center;
+}
+footer kbd {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.72rem;
+  background: #1a2030;
+  border: 1px solid #334056;
+  border-radius: 0.3rem;
+  padding: 0.05rem 0.35rem;
+  color: #d7dee8;
+}
+#error {
+  color: #f88;
+  padding: 1rem;
+  white-space: pre-wrap;
+  font-family: ui-monospace, Menlo, monospace;
+  font-size: 0.8rem;
+}
+@media (max-width: 720px) {
+  #panels.split {
+    grid-template-columns: 1fr;
+    grid-template-rows: 1fr 1fr;
+  }
+  .panel { border-right: none; border-bottom: 1px solid #252a33; }
+  .panel:last-child { border-bottom: none; }
+}

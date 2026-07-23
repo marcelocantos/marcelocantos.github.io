@@ -1,0 +1,7 @@
+{
+  "slug": "cross-product",
+  "title": "Cross product: a×b and b×a",
+  "description": "Drag the orange and cyan endpoints (screen-parallel plane). Cross products stay orthogonal to both vectors; a×b = −(b×a).",
+  "layout": "single",
+  "footer": "Drag handles to move a and b · Drag: rotate · Shift+drag: pan"
+}
