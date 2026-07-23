@@ -184,3 +184,19 @@ export function framingDistance(frameRadius, vFovRad, aspect) {
   const hFov = 2 * Math.atan(Math.tan(vFovRad / 2) * Math.max(aspect, 1e-6));
   return frameRadius / Math.min(Math.sin(vFovRad / 2), Math.sin(hFov / 2));
 }
+
+/**
+ * Triangle list for parallelogram 0 → a → a+b → b (two triangles).
+ * @returns {Float32Array} length 18 (6 vertices × 3)
+ */
+export function parallelogramPositions(a, b) {
+  const ab = add(a, b);
+  return new Float32Array([
+    0, 0, 0,
+    a[0], a[1], a[2],
+    ab[0], ab[1], ab[2],
+    0, 0, 0,
+    ab[0], ab[1], ab[2],
+    b[0], b[1], b[2],
+  ]);
+}

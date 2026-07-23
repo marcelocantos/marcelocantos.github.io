@@ -1,14 +1,20 @@
 /**
  * Visualise a×b and b×a with independent screen-plane endpoint drags.
+ * |a×b| equals the area of the parallelogram spanned by a and b.
  */
 import * as THREE from "three";
-import { crossProduct, length, scale } from "../../shared/math.js";
+import {
+  add,
+  crossProduct,
+  length,
+  parallelogramPositions,
+} from "../../shared/math.js";
 import { makeArrow, updateArrow } from "../../shared/shapes.js";
 
 export const meta = {
   title: "Cross product: a×b and b×a",
   description:
-    "Manipulate vectors a (orange) and b (cyan) by dragging endpoints. Magenta a×b and yellow b×a are orthogonal to both; they point opposite ways.",
+    "Drag endpoints of a (orange) and b (cyan). The shaded parallelogram has area |a×b|; magenta a×b and yellow b×a have that length and are orthogonal to both (oppositely directed).",
   layout: "single",
   footer: "Handles: drag a / b tips · Drag: rotate · Shift+drag: pan",
 };
@@ -29,13 +35,39 @@ export function mount(ctx) {
   const arrowBxA = makeArrow(THREE, ORIGIN, [0, 1, 0], 0xffe66d);
   root.add(arrowA, arrowB, arrowAxB, arrowBxA);
 
+  const paraGeom = new THREE.BufferGeometry();
+  paraGeom.setAttribute(
+    "position",
+    new THREE.BufferAttribute(parallelogramPositions(a, b), 3),
+  );
+  paraGeom.computeVertexNormals();
+  const paraMat = new THREE.MeshStandardMaterial({
+    color: 0x8b9dc3,
+    transparent: true,
+    opacity: 0.35,
+    metalness: 0.1,
+    roughness: 0.55,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const paraMesh = new THREE.Mesh(paraGeom, paraMat);
+  root.add(paraMesh);
+
+  const edgeGeom = new THREE.BufferGeometry();
+  const edgeMat = new THREE.LineBasicMaterial({
+    color: 0xb8c4e0,
+    transparent: true,
+    opacity: 0.85,
+  });
+  const edges = new THREE.LineLoop(edgeGeom, edgeMat);
+  root.add(edges);
+
   const origin = new THREE.Mesh(
     new THREE.SphereGeometry(0.05, 16, 12),
     new THREE.MeshStandardMaterial({ color: 0xffffff }),
   );
   root.add(origin);
 
-  // Right-angle markers at origin between a and axb, etc. (thin arcs optional — skip)
   const legend = document.createElement("div");
   legend.className = "badge";
   legend.innerHTML = `
@@ -44,24 +76,55 @@ export function mount(ctx) {
       <span style="color:#4ecdc4">■</span> b &nbsp;
       <span style="color:#ff66cc">■</span> a×b &nbsp;
       <span style="color:#ffe66d">■</span> b×a</div>
+    <div class="sub" style="margin-top:0.25rem">Shaded parallelogram area = |a×b| = length of cross-product arrows</div>
+    <div class="sub" id="area-readout" style="margin-top:0.2rem;color:#c7d0dc"></div>
   `;
   panel.dom.appendChild(legend);
+  const areaReadout = legend.querySelector("#area-readout");
+
+  function updateParallelogram() {
+    const pos = parallelogramPositions(a, b);
+    paraGeom.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+    paraGeom.computeVertexNormals();
+    paraGeom.attributes.position.needsUpdate = true;
+    paraGeom.computeBoundingSphere();
+
+    const ab = add(a, b);
+    edgeGeom.setAttribute(
+      "position",
+      new THREE.BufferAttribute(
+        new Float32Array([
+          0, 0, 0,
+          a[0], a[1], a[2],
+          ab[0], ab[1], ab[2],
+          b[0], b[1], b[2],
+        ]),
+        3,
+      ),
+    );
+    edgeGeom.attributes.position.needsUpdate = true;
+  }
 
   function recompute() {
-    let axb = crossProduct(a, b);
-    let bxa = crossProduct(b, a);
-    // Scale for visibility while preserving direction
-    const scaleTo = (v, targetLen = 1.15) => {
-      const L = length(v);
-      if (L < 1e-8) return [0, 0.01, 0];
-      return scale(v, targetLen / L);
-    };
-    axb = scaleTo(axb);
-    bxa = scaleTo(bxa);
+    // Length of a×b is the parallelogram area — do not renormalize.
+    const axb = crossProduct(a, b);
+    const bxa = crossProduct(b, a);
+    const area = length(axb);
     updateArrow(arrowA, ORIGIN, a);
     updateArrow(arrowB, ORIGIN, b);
-    updateArrow(arrowAxB, ORIGIN, axb);
-    updateArrow(arrowBxA, ORIGIN, bxa);
+    if (area < 1e-8) {
+      arrowAxB.visible = false;
+      arrowBxA.visible = false;
+    } else {
+      arrowAxB.visible = true;
+      arrowBxA.visible = true;
+      updateArrow(arrowAxB, ORIGIN, axb);
+      updateArrow(arrowBxA, ORIGIN, bxa);
+    }
+    updateParallelogram();
+    if (areaReadout) {
+      areaReadout.textContent = `|a×b| = area = ${area.toFixed(3)}`;
+    }
   }
   recompute();
 
