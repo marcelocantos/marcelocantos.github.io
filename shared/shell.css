@@ -9,12 +9,14 @@ html, body {
 }
 #app {
   display: grid;
-  grid-template-rows: auto 1fr auto;
+  grid-template-rows: auto minmax(0, 1fr) auto;
   height: 100%;
+  min-height: 0;
 }
 header {
   padding: 0.85rem 1.25rem 0.5rem;
   border-bottom: 1px solid #252a33;
+  min-height: 0;
 }
 header h1 {
   font-size: 1.05rem;
@@ -27,10 +29,14 @@ header p {
   color: #9aa3b2;
   line-height: 1.4;
 }
+/* Fill the 1fr middle row; do not let canvas intrinsic size expand it. */
 #panels {
   display: grid;
   grid-template-columns: 1fr;
+  grid-template-rows: minmax(0, 1fr);
   min-height: 0;
+  height: 100%;
+  overflow: hidden;
 }
 #panels.split {
   grid-template-columns: 1fr 1fr;
@@ -38,6 +44,9 @@ header p {
 .panel {
   position: relative;
   min-width: 0;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
   border-right: 1px solid #252a33;
   cursor: grab;
   touch-action: none;
@@ -45,8 +54,11 @@ header p {
 .panel:last-child { border-right: none; }
 .panel:active { cursor: grabbing; }
 .panel.dragging-handle { cursor: crosshair; }
+/* Absolute canvas so WebGL buffer size never drives panel layout height. */
 .panel canvas {
   display: block;
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
 }
@@ -82,6 +94,7 @@ footer {
   flex-wrap: wrap;
   gap: 0.75rem 1.25rem;
   align-items: center;
+  min-height: 0;
 }
 footer kbd {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -102,7 +115,7 @@ footer kbd {
 @media (max-width: 720px) {
   #panels.split {
     grid-template-columns: 1fr;
-    grid-template-rows: 1fr 1fr;
+    grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
   }
   .panel { border-right: none; border-bottom: 1px solid #252a33; }
   .panel:last-child { border-bottom: none; }
