@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LHS vs RHS Coordinate Systems</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #0f1115;
+      color: #e8eaed;
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    }
+    #app {
+      display: grid;
+      grid-template-rows: auto 1fr auto;
+      height: 100%;
+    }
+    header {
+      padding: 0.85rem 1.25rem 0.5rem;
+      border-bottom: 1px solid #252a33;
+    }
+    header h1 {
+      font-size: 1.05rem;
+      font-weight: 600;
+      letter-spacing: 0.01em;
+    }
+    header p {
+      margin-top: 0.35rem;
+      font-size: 0.82rem;
+      color: #9aa3b2;
+      line-height: 1.4;
+    }
+    #panels {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      min-height: 0;
+    }
+    .panel {
+      position: relative;
+      min-width: 0;
+      border-right: 1px solid #252a33;
+      cursor: grab;
+      touch-action: none;
+    }
+    .panel:last-child { border-right: none; }
+    .panel:active { cursor: grabbing; }
+    .panel canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    .badge {
+      position: absolute;
+      top: 0.85rem;
+      left: 0.85rem;
+      z-index: 2;
+      padding: 0.4rem 0.7rem;
+      border-radius: 0.5rem;
+      background: rgba(15, 17, 21, 0.78);
+      border: 1px solid #2f3745;
+      backdrop-filter: blur(6px);
+      pointer-events: none;
+      max-width: calc(100% - 1.7rem);
+    }
+    .badge h2 {
+      font-size: 0.95rem;
+      font-weight: 600;
+    }
+    .badge .sub {
+      margin-top: 0.2rem;
+      font-size: 0.75rem;
+      color: #9aa3b2;
+      line-height: 1.35;
+    }
+    .badge .hand {
+      display: inline-block;
+      margin-top: 0.35rem;
+      font-size: 0.72rem;
+      color: #c7d0dc;
+      padding: 0.15rem 0.45rem;
+      border-radius: 999px;
+      background: #1a2030;
+      border: 1px solid #334056;
+    }
+    .legend {
+      position: absolute;
+      bottom: 0.85rem;
+      left: 0.85rem;
+      z-index: 2;
+      display: flex;
+      gap: 0.65rem;
+      font-size: 0.72rem;
+      color: #c7d0dc;
+      pointer-events: none;
+      background: rgba(15, 17, 21, 0.72);
+      border: 1px solid #2f3745;
+      border-radius: 0.45rem;
+      padding: 0.35rem 0.55rem;
+    }
+    .legend span { display: inline-flex; align-items: center; gap: 0.3rem; }
+    .swatch {
+      width: 0.55rem;
+      height: 0.55rem;
+      border-radius: 2px;
+    }
+    .swatch.x { background: #ff4d4d; }
+    .swatch.y { background: #3ddc84; }
+    .swatch.z { background: #4da3ff; }
+    footer {
+      padding: 0.55rem 1.25rem;
+      border-top: 1px solid #252a33;
+      font-size: 0.78rem;
+      color: #8b94a3;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem 1.25rem;
+      align-items: center;
+    }
+    footer kbd {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.72rem;
+      background: #1a2030;
+      border: 1px solid #334056;
+      border-radius: 0.3rem;
+      padding: 0.05rem 0.35rem;
+      color: #d7dee8;
+    }
+    button {
+      appearance: none;
+      border: 1px solid #334056;
+      background: #1a2030;
+      color: #e8eaed;
+      border-radius: 0.4rem;
+      padding: 0.3rem 0.65rem;
+      font-size: 0.78rem;
+      cursor: pointer;
+    }
+    button:hover { background: #243049; }
+    @media (max-width: 720px) {
+      #panels { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; }
+      .panel { border-right: none; border-bottom: 1px solid #252a33; }
+      .panel:last-child { border-bottom: none; }
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <header>
+      <h1>Left-handed vs right-handed coordinate systems</h1>
+      <p>
+        Same +X (red) and +Y (green). Handedness is the direction of +Z (blue):
+        right-hand rule points +Z toward you when +X is right and +Y is up;
+        left-hand rule points +Z away from you.
+      </p>
+    </header>
+    <div id="panels">
+      <div class="panel" id="lhs-panel" data-system="lhs">
+        <div class="badge">
+          <h2>LHS — left-handed</h2>
+          <div class="sub">DirectX / Unity world default style</div>
+          <div class="hand">Fingers +X → +Y, thumb = +Z (left hand)</div>
+        </div>
+        <div class="legend">
+          <span><i class="swatch x"></i>X</span>
+          <span><i class="swatch y"></i>Y</span>
+          <span><i class="swatch z"></i>Z</span>
+        </div>
+      </div>
+      <div class="panel" id="rhs-panel" data-system="rhs">
+        <div class="badge">
+          <h2>RHS — right-handed</h2>
+          <div class="sub">OpenGL / Three.js / mathematics default</div>
+          <div class="hand">Fingers +X → +Y, thumb = +Z (right hand)</div>
+        </div>
+        <div class="legend">
+          <span><i class="swatch x"></i>X</span>
+          <span><i class="swatch y"></i>Y</span>
+          <span><i class="swatch z"></i>Z</span>
+        </div>
+      </div>
+    </div>
+    <footer>
+      <span>Drag either panel to rotate that system about its origin.</span>
+      <span><kbd>R</kbd> reset both</span>
+      <button type="button" id="reset-btn">Reset orientations</button>
+      <span>Chiral corner wedge shows that the two bases are mirror images.</span>
+    </footer>
+  </div>
+
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.172.0/build/three.module.js"
+    }
+  }
+  </script>
+  <script type="module">
+    import * as THREE from "three";
+
+    const AXIS_LEN = 1.55;
+    const AXIS_RADIUS = 0.035;
+    const HEAD_LEN = 0.22;
+    const HEAD_RADIUS = 0.08;
+    const COLORS = {
+      x: 0xff4d4d,
+      y: 0x3ddc84,
+      z: 0x4da3ff,
+      grid: 0x2a3140,
+      wedge: 0xf0c674,
+      origin: 0xffffff,
+    };
+
+    function makeAxis(color, length = AXIS_LEN) {
+      const group = new THREE.Group();
+      const shaftGeom = new THREE.CylinderGeometry(AXIS_RADIUS, AXIS_RADIUS, length - HEAD_LEN, 16);
+      const headGeom = new THREE.ConeGeometry(HEAD_RADIUS, HEAD_LEN, 20);
+      const mat = new THREE.MeshStandardMaterial({
+        color,
+        metalness: 0.15,
+        roughness: 0.45,
+        emissive: color,
+        emissiveIntensity: 0.12,
+      });
+      const shaft = new THREE.Mesh(shaftGeom, mat);
+      shaft.position.y = (length - HEAD_LEN) / 2;
+      const head = new THREE.Mesh(headGeom, mat);
+      head.position.y = length - HEAD_LEN / 2;
+      group.add(shaft, head);
+      // Cylinder is Y-up; caller orients the group.
+      return group;
+    }
+
+    function makeLabelSprite(text, color) {
+      const size = 128;
+      const canvas = document.createElement("canvas");
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext("2d");
+      ctx.clearRect(0, 0, size, size);
+      ctx.font = "bold 84px ui-sans-serif, system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.lineWidth = 10;
+      ctx.strokeStyle = "rgba(0,0,0,0.55)";
+      ctx.strokeText(text, size / 2, size / 2 + 4);
+      ctx.fillStyle = color;
+      ctx.fillText(text, size / 2, size / 2 + 4);
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
+      const sprite = new THREE.Sprite(mat);
+      sprite.scale.set(0.28, 0.28, 0.28);
+      return sprite;
+    }
+
+    /**
+     * Build a coordinate triad.
+     * handedness: 'rhs' uses standard Three.js (+Z toward default camera),
+     * 'lhs' flips Z so +Z points the opposite way (into the screen at rest).
+     */
+    function makeCoordinateSystem(handedness) {
+      const root = new THREE.Group();
+      const zSign = handedness === "lhs" ? -1 : 1;
+
+      const xAxis = makeAxis(COLORS.x);
+      xAxis.rotation.z = -Math.PI / 2;
+      root.add(xAxis);
+
+      const yAxis = makeAxis(COLORS.y);
+      root.add(yAxis);
+
+      const zAxis = makeAxis(COLORS.z);
+      zAxis.rotation.x = zSign * Math.PI / 2;
+      root.add(zAxis);
+
+      const lx = makeLabelSprite("X", "#ff6b6b");
+      lx.position.set(AXIS_LEN + 0.18, 0, 0);
+      const ly = makeLabelSprite("Y", "#5eeba0");
+      ly.position.set(0, AXIS_LEN + 0.18, 0);
+      const lz = makeLabelSprite("Z", "#6bb6ff");
+      lz.position.set(0, 0, zSign * (AXIS_LEN + 0.18));
+      root.add(lx, ly, lz);
+
+      // Origin sphere
+      const origin = new THREE.Mesh(
+        new THREE.SphereGeometry(0.07, 24, 16),
+        new THREE.MeshStandardMaterial({ color: COLORS.origin, metalness: 0.2, roughness: 0.35 })
+      );
+      root.add(origin);
+
+      // Chiral corner wedge in the +X,+Y,+Z octant — mirrors under handedness flip.
+      const wedge = makeChiralWedge(zSign);
+      root.add(wedge);
+
+      // Thin unit-cube wireframe in the positive octant for scale.
+      const box = new THREE.BoxGeometry(0.9, 0.9, 0.9);
+      const edges = new THREE.EdgesGeometry(box);
+      const line = new THREE.LineSegments(
+        edges,
+        new THREE.LineBasicMaterial({ color: 0x6b7588, transparent: true, opacity: 0.55 })
+      );
+      line.position.set(0.45, 0.45, zSign * 0.45);
+      root.add(line);
+
+      // Ground grid in XY plane (common for both systems).
+      const grid = new THREE.GridHelper(3.2, 16, COLORS.grid, COLORS.grid);
+      grid.material.transparent = true;
+      grid.material.opacity = 0.55;
+      // GridHelper is XZ by default; rotate so it lies in XY (Z out of plane).
+      grid.rotation.x = Math.PI / 2;
+      root.add(grid);
+
+      return root;
+    }
+
+    function makeChiralWedge(zSign) {
+      // Asymmetric solid in the positive octant so mirroring is obvious.
+      const shape = new THREE.Shape();
+      shape.moveTo(0, 0);
+      shape.lineTo(0.75, 0);
+      shape.lineTo(0.75, 0.35);
+      shape.lineTo(0.35, 0.75);
+      shape.lineTo(0, 0.75);
+      shape.closePath();
+
+      const geom = new THREE.ExtrudeGeometry(shape, {
+        depth: 0.45,
+        bevelEnabled: false,
+      });
+      geom.translate(0, 0, 0);
+      // ExtrudeGeometry extends in +Z; flip for LHS.
+      if (zSign < 0) {
+        geom.scale(1, 1, -1);
+      }
+
+      const mat = new THREE.MeshStandardMaterial({
+        color: COLORS.wedge,
+        metalness: 0.25,
+        roughness: 0.4,
+        side: THREE.DoubleSide,
+      });
+      const mesh = new THREE.Mesh(geom, mat);
+
+      // Tiny "fin" on +X face so chirality is unambiguous after rotation.
+      const fin = new THREE.Mesh(
+        new THREE.BoxGeometry(0.12, 0.28, 0.08),
+        new THREE.MeshStandardMaterial({ color: 0xff8c42, metalness: 0.2, roughness: 0.45 })
+      );
+      fin.position.set(0.81, 0.18, zSign * 0.22);
+      const group = new THREE.Group();
+      group.add(mesh, fin);
+      return group;
+    }
+
+    function makeViewport(panel, handedness) {
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x0f1115);
+
+      const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 100);
+      // View from a corner so all three axes are visible and handedness is clear.
+      camera.position.set(2.6, 2.0, 3.4);
+      camera.lookAt(0, 0.15, 0);
+
+      const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.outputColorSpace = THREE.SRGBColorSpace;
+      panel.appendChild(renderer.domElement);
+
+      const hemi = new THREE.HemisphereLight(0xdde7ff, 0x1a1f2a, 1.05);
+      scene.add(hemi);
+      const key = new THREE.DirectionalLight(0xffffff, 1.15);
+      key.position.set(3, 5, 4);
+      scene.add(key);
+      const fill = new THREE.DirectionalLight(0x88aaff, 0.35);
+      fill.position.set(-3, 1, -2);
+      scene.add(fill);
+
+      const system = makeCoordinateSystem(handedness);
+      scene.add(system);
+
+      // Pivot rotation state (applied around origin).
+      const euler = new THREE.Euler(0, 0, 0, "YXZ");
+      system.rotation.copy(euler);
+
+      return { panel, scene, camera, renderer, system, euler, handedness };
+    }
+
+    const lhs = makeViewport(document.getElementById("lhs-panel"), "lhs");
+    const rhs = makeViewport(document.getElementById("rhs-panel"), "rhs");
+    const views = [lhs, rhs];
+
+    function resizeView(view) {
+      const { panel, camera, renderer } = view;
+      const w = panel.clientWidth;
+      const h = panel.clientHeight;
+      if (w === 0 || h === 0) return;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h, false);
+    }
+
+    function resizeAll() {
+      views.forEach(resizeView);
+    }
+    window.addEventListener("resize", resizeAll);
+    resizeAll();
+
+    // --- Drag-to-rotate each system about its origin ---
+    const drag = {
+      active: null,
+      lastX: 0,
+      lastY: 0,
+    };
+    const ROTATE_SPEED = 0.0075;
+
+    function applyEuler(view) {
+      view.system.rotation.set(view.euler.x, view.euler.y, view.euler.z, "YXZ");
+    }
+
+    function onPointerDown(view, e) {
+      drag.active = view;
+      drag.lastX = e.clientX;
+      drag.lastY = e.clientY;
+      view.panel.setPointerCapture?.(e.pointerId);
+    }
+
+    function onPointerMove(e) {
+      if (!drag.active) return;
+      const dx = e.clientX - drag.lastX;
+      const dy = e.clientY - drag.lastY;
+      drag.lastX = e.clientX;
+      drag.lastY = e.clientY;
+
+      // Screen-horizontal drag → yaw about world Y (up).
+      // Screen-vertical drag → pitch about world X.
+      drag.active.euler.y += dx * ROTATE_SPEED;
+      drag.active.euler.x += dy * ROTATE_SPEED;
+      applyEuler(drag.active);
+    }
+
+    function onPointerUp(e) {
+      if (!drag.active) return;
+      drag.active.panel.releasePointerCapture?.(e.pointerId);
+      drag.active = null;
+    }
+
+    for (const view of views) {
+      view.panel.addEventListener("pointerdown", (e) => {
+        if (e.button !== 0) return;
+        onPointerDown(view, e);
+      });
+    }
+    window.addEventListener("pointermove", onPointerMove);
+    window.addEventListener("pointerup", onPointerUp);
+    window.addEventListener("pointercancel", onPointerUp);
+
+    function resetAll() {
+      for (const view of views) {
+        view.euler.set(0, 0, 0);
+        applyEuler(view);
+      }
+    }
+    document.getElementById("reset-btn").addEventListener("click", resetAll);
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "r" || e.key === "R") resetAll();
+    });
+
+    // Slight initial yaw so the wedge and Z axis read clearly without a drag.
+    lhs.euler.y = 0.35;
+    rhs.euler.y = 0.35;
+    applyEuler(lhs);
+    applyEuler(rhs);
+
+    function animate() {
+      requestAnimationFrame(animate);
+      for (const view of views) {
+        view.renderer.render(view.scene, view.camera);
+      }
+    }
+    animate();
+  </script>
+</body>
+</html>
