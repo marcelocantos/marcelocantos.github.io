@@ -1,0 +1,38 @@
+# Owner-visible shell oracle (ENT-001).
+#
+# Pages is configured `source.branch: master, path: /, build_type: legacy`,
+# so this workflow cannot block the deploy itself. It is advisory until the
+# owner makes `test.yml#test` a required status check on master — branch
+# protection currently 404s.
+
+name: test
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install
+        run: npm ci || npm install
+
+      - name: Unit tests
+        run: npm test
+
+      - name: Playwright browsers
+        run: npx playwright install --with-deps chromium
+
+      - name: E2E
+        run: npx playwright test
