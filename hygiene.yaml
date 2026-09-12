@@ -1,0 +1,369 @@
+# hygiene.yaml — declared, drift-validated hygiene posture for this repo.
+# Schema reference: the `hygiene` skill (~/.claude/skills/hygiene/SKILL.md).
+# Validate with `/hygiene`; aggregate the fleet with `/hygiene fleet`.
+#
+# Static GitHub Pages demos (shared Three.js shell + per-demo content, Python
+# CLI, Node unit tests for shared/math.js). Floors are the held tiers this
+# tree already reaches. Gaps sit above the floor as planned/skipped.
+
+schema_version: 1
+
+repo: marcelocantos.github.io
+aspires: 3
+floors:            # per-dimension held-tier ratchet; below floor => DRIFT
+  correctness: 1   # npm test (15 math.js cases) passes locally; no CI / browser oracle
+  security: 1      # GitHub secret scanning + push protection; no SRI / Dependabot / SAST
+  quality: 0       # no linter or formatter
+  deps: 1          # Three.js CDN pin; no npm lockfile (package.json has no dependencies)
+  release: 1       # Pages deploys master/; no test job in front of the deploy
+  governance: 0    # README only; no LICENSE or in-repo .gitignore
+  build: 1         # package.json is the test/CLI manifest; no bundler or CI build
+  docs: 0          # no AGENTS.md / bullseye / link check
+  perf: 0          # no benchmark surface
+  vcs: 0           # no committed hooks; master unprotected
+  agent: 0         # no CLAUDE.md / bullseye.yaml
+
+tiers:
+  1: baseline    # LICENSE + README + .gitignore; tests build & run
+  2: maintained  # full matrix, examples run, lint/format, release + governance
+  3: hardened    # formal specs, security scanning, SBOM/signing, fuzzing, perf
+
+items:
+
+  # ============================== CORRECTNESS =============================
+  - id: correctness.tests
+    dim: correctness
+    desc: Node unit tests for shared/math.js pass (`npm test`)
+    state: present
+    cadence: continuous
+    enforce: blocking
+    tier: 1
+    evidence: {command: npm test}
+
+  - id: correctness.ci
+    dim: correctness
+    desc: Tests run on every push/PR, not only locally
+    state: planned
+    cadence: continuous
+    enforce: blocking
+    tier: 2
+    reason: No in-repo workflow; the only Actions workflow is GitHub's pages-build-deployment.
+    evidence: {absent: {file: {path: .github/workflows/ci.yml}}}
+
+  - id: correctness.cli-tests
+    dim: correctness
+    desc: scripts/demos has tests (publish completeness, catalog, list)
+    state: planned
+    cadence: continuous
+    enforce: warning
+    tier: 2
+    reason: CLI is untested; completeness check is inverted (ENT-004).
+    evidence: {absent: {file: {path: tests/demos.test.mjs}}}
+
+  - id: correctness.browser-oracle
+    dim: correctness
+    desc: Headed/Playwright journey covers shell layout and a live demo
+    state: planned
+    cadence: continuous
+    enforce: warning
+    tier: 3
+    reason: >-
+      Owner-visible path is WebGL layout + pointer interaction; tests cover only
+      math.js. No Playwright config or Pages-smoke job (ENT-001).
+    evidence: {absent: {file: {path: playwright.config.js}}}
+
+  # =========================== SECURITY / SUPPLY ==========================
+  - id: security.github-secret-scan
+    dim: security
+    desc: GitHub secret scanning enabled on the repo
+    state: present
+    cadence: continuous
+    enforce: warning
+    tier: 1
+    evidence:
+      {gh_setting: {key: security_and_analysis.secret_scanning.status, equals: enabled}}
+
+  - id: security.push-protection
+    dim: security
+    desc: GitHub secret-scanning push protection enabled
+    state: present
+    cadence: continuous
+    enforce: warning
+    tier: 1
+    evidence:
+      {gh_setting: {key: security_and_analysis.secret_scanning_push_protection.status, equals: enabled}}
+
+  - id: security.dep-vuln
+    dim: security
+    desc: Dependabot or equivalent watches the runtime dependency (Three.js)
+    state: planned
+    cadence: periodic:30d
+    enforce: warning
+    tier: 2
+    reason: Vulnerability alerts/Dependabot disabled; Three.js is an unhashed jsDelivr pin (ENT-003).
+    evidence: {absent: {file: {path: .github/dependabot.yml}}}
+
+  - id: security.gitleaks
+    dim: security
+    desc: Secret scanning (gitleaks) in pre-commit and/or CI
+    state: planned
+    cadence: continuous
+    enforce: blocking
+    tier: 3
+    reason: Relying on GitHub native secret scanning; no gitleaks config or CI job.
+    evidence: {absent: {scanner: {tool: gitleaks}}}
+
+  - id: security.sast-codeql
+    dim: security
+    desc: CodeQL static analysis for JavaScript
+    state: planned
+    cadence: continuous
+    enforce: warning
+    tier: 3
+    reason: No CodeQL workflow; no analysis found via the code-scanning API.
+    evidence: {absent: {ci_job: "ci.yml#codeql"}}
+
+  - id: security.actions-perms
+    dim: security
+    desc: GitHub Actions default token permissions scoped to least privilege
+    state: skipped
+    cadence: once-must-hold
+    enforce: informational
+    tier: 3
+    reason: No in-repo workflows; Pages deploy is platform-owned.
+    evidence: {absent: {file: {path: .github/workflows}}}
+
+  # ============================== CODE QUALITY ============================
+  - id: quality.lint
+    dim: quality
+    desc: ESLint (or equivalent) config exists and is invoked
+    state: planned
+    cadence: continuous
+    enforce: warning
+    tier: 2
+    reason: No eslint.config.* / .eslintrc; JS is reviewed by hand.
+    evidence: {absent: {file: {path: eslint.config.js}}}
+
+  - id: quality.format
+    dim: quality
+    desc: Sources are prettier/biome-clean, enforced in CI
+    state: planned
+    cadence: continuous
+    enforce: warning
+    tier: 2
+    reason: No formatter config; formatting is by-hand convention.
+    evidence: {absent: {file: {path: .prettierrc}}}
+
+  # =========================== DEPENDENCY HEALTH ==========================
+  - id: deps.three-pin
+    dim: deps
+    desc: Three.js runtime is pinned (jsDelivr three@0.172.0), not @latest
+    state: present
+    cadence: once-must-hold
+    enforce: warning
+    tier: 1
+    evidence:
+      {file: {path: demos/cross-product/index.html, matches: 'three@0\.172\.0'}}
+
+  - id: deps.sri
+    dim: deps
+    desc: CDN Three.js import carries SRI (or the module is vendored with a checksum)
+    state: planned
+    cadence: once-must-hold
+    enforce: warning
+    tier: 2
+    reason: Import maps pin the version but have no integrity hash; URL is copied per demo (ENT-003).
+    evidence: {absent: {file: {path: demos/cross-product/index.html, matches: 'integrity='}}}
+
+  - id: deps.npm-lock
+    dim: deps
+    desc: package-lock.json pins npm dependencies
+    state: skipped
+    cadence: once-must-hold
+    enforce: informational
+    tier: 3
+    reason: package.json has no dependencies/devDependencies; runtime Three.js is a CDN pin.
+    evidence: {absent: {file: {path: package-lock.json}}}
+
+  - id: deps.dependabot
+    dim: deps
+    desc: Dependabot watches npm (or vendored) dependencies
+    state: skipped
+    cadence: periodic:30d
+    enforce: informational
+    tier: 3
+    reason: No npm packages to bump; Dependabot is disabled. Three.js pin is the deps.sri gap.
+    evidence: {absent: {file: {path: .github/dependabot.yml}}}
+
+  # ========================== RELEASE & VERSIONING =======================
+  - id: release.pages
+    dim: release
+    desc: GitHub Pages serves the static site from master/
+    state: present
+    cadence: continuous
+    enforce: warning
+    tier: 1
+    evidence: {gh_setting: {key: has_pages, equals: true}}
+
+  - id: release.test-before-deploy
+    dim: release
+    desc: A test job gates Pages deploys (or master pushes)
+    state: planned
+    cadence: continuous
+    enforce: blocking
+    tier: 2
+    reason: Legacy Pages from unprotected master; publish --push is the ship path with no CI gate (ENT-001).
+    evidence: {absent: {file: {path: .github/workflows/ci.yml}}}
+
+  - id: release.changelog
+    dim: release
+    desc: A maintained CHANGELOG records user-visible changes per release
+    state: skipped
+    cadence: per-release
+    enforce: informational
+    tier: 3
+    reason: Personal GitHub Pages; no versioned product or GitHub Releases.
+    evidence: {absent: {file: {path: CHANGELOG.md}}}
+
+  # ============================ GOVERNANCE / META ========================
+  - id: governance.readme
+    dim: governance
+    desc: README present and current
+    state: present
+    cadence: once-must-hold
+    enforce: blocking
+    tier: 1
+    evidence: {file: {path: README.md}}
+
+  - id: governance.license
+    dim: governance
+    desc: LICENSE present (reuse terms for a public Pages repo)
+    state: planned
+    cadence: once-must-hold
+    enforce: blocking
+    tier: 1
+    reason: Public repo; licenseInfo is null and no LICENSE* file (ENT-006).
+    evidence: {absent: {file: {path: LICENSE}}}
+
+  - id: governance.gitignore
+    dim: governance
+    desc: In-repo .gitignore covers Python __pycache__, OS/IDE files
+    state: planned
+    cadence: once-must-hold
+    enforce: warning
+    tier: 1
+    reason: No .gitignore in the tree; pycache is only covered by a global exclude (ENT-006).
+    evidence: {absent: {file: {path: .gitignore}}}
+
+  - id: governance.squash-only
+    dim: governance
+    desc: Repo is squash-merge only, with delete-branch-on-merge
+    state: enforced
+    cadence: once-must-hold
+    enforce: blocking
+    tier: 2
+    evidence: {gh_setting: {key: allow_merge_commit, equals: false}}
+
+  - id: governance.security-md
+    dim: governance
+    desc: SECURITY.md documents the vulnerability-disclosure process
+    state: planned
+    cadence: once-must-hold
+    enforce: informational
+    tier: 3
+    reason: Public repo without a published disclosure policy yet.
+    evidence: {absent: {file: {path: SECURITY.md}}}
+
+  - id: governance.branch-protection
+    dim: governance
+    desc: Default branch (master) is protected with required checks
+    state: planned
+    cadence: once-must-hold
+    enforce: blocking
+    tier: 3
+    reason: gh api branches/master/protection returns 404; Pages ships unprotected master.
+    evidence: {absent: {gh_setting: {key: protected, equals: true}}}
+
+  # ================================= BUILD ===============================
+  - id: build.package-json
+    dim: build
+    desc: package.json declares the test and demos CLI entry points
+    state: present
+    cadence: once-must-hold
+    enforce: warning
+    tier: 1
+    evidence: {file: {path: package.json, matches: '"test":'}}
+
+  - id: build.ci
+    dim: build
+    desc: CI installs Node and runs the shipped test path
+    state: planned
+    cadence: continuous
+    enforce: blocking
+    tier: 2
+    reason: Static site with no bundler; still no CI job that runs `npm test`.
+    evidence: {absent: {file: {path: .github/workflows/ci.yml}}}
+
+  # ============================ DOCUMENTATION ============================
+  - id: docs.bullseye
+    dim: docs
+    desc: bullseye.yaml is the intent ledger for followable work
+    state: planned
+    cadence: once-must-hold
+    enforce: informational
+    tier: 2
+    reason: No bullseye.yaml; followable work is not declared in-repo.
+    evidence: {absent: {file: {path: bullseye.yaml}}}
+
+  - id: docs.md-links
+    dim: docs
+    desc: Internal markdown links resolve (no dead cross-references)
+    state: planned
+    cadence: continuous
+    enforce: informational
+    tier: 3
+    reason: README is short and accurate; no link-checker job.
+    evidence: {absent: {ci_step: {workflow: ci.yml, name: Check markdown links}}}
+
+  # ============================== PERFORMANCE ===========================
+  - id: perf.benchmarks
+    dim: perf
+    desc: Benchmark suite exists for math/shell hot paths
+    state: planned
+    cadence: per-release
+    enforce: informational
+    tier: 3
+    reason: Tiny interactive demos; no throughput/latency budget or bench harness.
+    evidence: {absent: {file: {path: benches}}}
+
+  # ============================== VCS / HISTORY =========================
+  - id: vcs.pre-commit-hook
+    dim: vcs
+    desc: Committed git hooks (scripts/hooks) gate locally before commit
+    state: planned
+    cadence: once-must-hold
+    enforce: informational
+    tier: 3
+    reason: No scripts/hooks; core.hooksPath is the default .git/hooks.
+    evidence: {absent: {file: {path: scripts/hooks/pre-commit}}}
+
+  # =================== AGENT-READINESS / ONBOARDING ====================
+  - id: agent.claude-md
+    dim: agent
+    desc: CLAUDE.md or AGENTS.md present (conventions discoverable by agents)
+    state: planned
+    cadence: once-must-hold
+    enforce: warning
+    tier: 1
+    reason: No in-repo AGENTS.md/CLAUDE.md; /demo skill lives outside this repo.
+    evidence: {absent: {file: {path: CLAUDE.md}}}
+
+  - id: agent.bullseye
+    dim: agent
+    desc: bullseye.yaml present (convergence targets discoverable)
+    state: planned
+    cadence: once-must-hold
+    enforce: informational
+    tier: 2
+    reason: No bullseye.yaml.
+    evidence: {absent: {file: {path: bullseye.yaml}}}
