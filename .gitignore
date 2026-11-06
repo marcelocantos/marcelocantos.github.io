@@ -1,2 +1,2 @@
 # Headless frames from tests/haberdasher_render.py
-demos/haberdasher/frames/
+demos/*/frames/

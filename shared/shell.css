@@ -85,6 +85,29 @@ header p {
   color: #9aa3b2;
   line-height: 1.35;
 }
+.badge .hab-eq math,
+.badge .piece-areas math {
+  color: #e8eaed;
+  font-size: 0.95em;
+}
+.badge .piece-areas {
+  max-height: 32vh;
+  max-width: 100%;
+  overflow: auto;
+  margin-top: 0.35rem;
+  font-size: 0.72rem;
+  line-height: 1.45;
+  pointer-events: auto;
+}
+.badge details.cite {
+  margin-top: 0.4rem;
+  font-size: 0.68rem;
+  color: #9aa3b2;
+  pointer-events: auto;
+}
+.badge details.cite p {
+  margin-top: 0.3rem;
+}
 .badge .controls {
   margin-top: 0.45rem;
   display: flex;

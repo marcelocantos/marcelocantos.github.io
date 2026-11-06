@@ -1,0 +1,7 @@
+{
+  "slug": "rectangle-square",
+  "title": "9×4 rectangle to square",
+  "description": "Dudeney's three-piece rectangle-to-square cut, in the parallel case: a 9 by 4 rectangle becomes a square of side 6.",
+  "layout": "single",
+  "footer": "Slider: move the pieces · Drag: rotate · Shift+drag: pan · R: reset view"
+}

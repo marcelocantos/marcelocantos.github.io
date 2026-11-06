@@ -1,0 +1,7 @@
+{
+  "slug": "greek-cross",
+  "title": "Greek cross to square",
+  "description": "Dudeney's four-piece Greek cross. The square's side is the vector (2, 1) from a re-entrant corner, and the pieces translate onto it.",
+  "layout": "single",
+  "footer": "Slider: move the pieces · Drag: rotate · Shift+drag: pan · R: reset view"
+}

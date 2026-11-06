@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dissection cabinet</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0f1115; --text: #e8eaed; --muted: #9aa3b2;
+      --border: #252a33; --card: #161a22; --accent: #6bb6ff;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh;
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg); color: var(--text); line-height: 1.5;
+    }
+    main { max-width: 44rem; margin: 0 auto; padding: 2.5rem 1.25rem 3rem; }
+    h1 { font-size: 1.35rem; font-weight: 650; margin: 0 0 0.4rem; }
+    p.lead { margin: 0 0 1.5rem; color: var(--muted); font-size: 0.95rem; }
+    p.lead a { color: var(--accent); }
+    ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.75rem; }
+    a.card {
+      display: grid; grid-template-columns: 7.5rem 1fr; gap: 0.9rem; align-items: center;
+      text-decoration: none; color: inherit;
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 0.75rem; padding: 0.7rem;
+    }
+    a.card:hover { border-color: #3a465c; background: #1a2030; }
+    a.card img { width: 100%; height: 5.2rem; object-fit: cover; border-radius: 0.4rem; background: #0c0e13; }
+    a.card strong { display: block; color: var(--accent); margin-bottom: 0.2rem; }
+    a.card span { display: block; color: var(--muted); font-size: 0.88rem; }
+    @media (max-width: 520px) {
+      a.card { grid-template-columns: 5.5rem 1fr; }
+      a.card img { height: 4.2rem; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Dissection cabinet</h1>
+    <p class="lead">Exact pieces, a hinged or rigid motion, and both arrangements. <a href="../../">All demos</a>.</p>
+    <ul>
+      <li>
+        <a class="card" href="../haberdasher/">
+          <img src="thumbs/haberdasher.png" alt="Haberdasher pieces in the triangle" width="240" height="150">
+          <span><strong>Haberdasher</strong>Dudeney's hinged triangle and square. Four pieces, chain D–E–K.</span>
+        </a>
+      </li>
+      <li>
+        <a class="card" href="../perigal/">
+          <img src="thumbs/perigal.png" alt="Perigal's 3-4-5 dissection" width="240" height="150">
+          <span><strong>Perigal, 3–4–5</strong>Squares on the legs, reassembled on the hypotenuse. Two half-turns, three translations.</span>
+        </a>
+      </li>
+      <li>
+        <a class="card" href="../greek-cross/">
+          <img src="thumbs/greek-cross.png" alt="Greek cross dissection" width="240" height="150">
+          <span><strong>Greek cross</strong>Dudeney's four-piece slide onto a square of side √5.</span>
+        </a>
+      </li>
+      <li>
+        <a class="card" href="../rectangle-square/">
+          <img src="thumbs/rectangle-square.png" alt="9 by 4 rectangle dissected into a square" width="240" height="150">
+          <span><strong>9×4 rectangle</strong>Three pieces. Parallel cuts at x = 6 and y = 2, then a square of side 6.</span>
+        </a>
+      </li>
+    </ul>
+  </main>
+</body>
+</html>
