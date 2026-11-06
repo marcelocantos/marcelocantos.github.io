@@ -1,0 +1,7 @@
+{
+  "slug": "haberdasher",
+  "title": "Haberdasher: triangle to square",
+  "description": "Dudeney's four-piece hinged dissection. The pieces swing from an equilateral triangle to a square of the same area, without flipping.",
+  "layout": "single",
+  "footer": "Slider: hinge the pieces · Drag: rotate · Shift+drag: pan · R: reset view"
+}
